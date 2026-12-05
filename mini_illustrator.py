@@ -2,7 +2,6 @@ import time
 import turtle
 from datetime import datetime
 
-# Canvas and layout settings
 bg_color = "#f6f7f9"
 bar_color = "#e5e9f0"
 text_color = "#1f2933"
@@ -15,7 +14,6 @@ max_size = 25
 hold_delay = 0.25
 hold_interval = 0.06
 
-# Preset colors: key -> (label, hex)
 palette = {
     "1": ("Teal", "#0d9488"),
     "2": ("Coral", "#e11d48"),
@@ -28,7 +26,6 @@ screen = turtle.Screen()
 screen.setup(900, 640)
 screen.title("Mini Illustrator")
 screen.bgcolor(bg_color)
-# Turn off auto-redraw so HUD updates don't flicker
 screen.tracer(0)
 
 pen = turtle.Turtle()
@@ -38,22 +35,15 @@ pen.speed(0)
 pen.pensize(3)
 pen.color(palette["1"][1])
 
-# Separate turtles so clearing the drawing doesn't erase the text
-hud_writer = turtle.Turtle()
-hud_writer.hideturtle()
-hud_writer.penup()
-hud_writer.speed(0)
-
-hud_drawer = turtle.Turtle()
-hud_drawer.hideturtle()
-hud_drawer.penup()
-hud_drawer.speed(0)
+hud = turtle.Turtle()
+hud.hideturtle()
+hud.penup()
+hud.speed(0)
 
 color_name, color_hex = palette["1"]
 pen_size = 3
 drawing = True
 held_keys = {}
-key_actions = {}
 status = "Arrows: move/draw | Space: pen up/down | 1-5: color | +/-: size | C: clear | S: save log"
 logs = []
 
@@ -80,52 +70,50 @@ def set_status(msg):
 
 
 def draw_panel(x, y, w, h):
-    hud_drawer.goto(x, y)
-    hud_drawer.fillcolor(bar_color)
-    hud_drawer.pencolor("#cbd2d9")
-    hud_drawer.pensize(1)
-    hud_drawer.begin_fill()
+    hud.goto(x, y)
+    hud.fillcolor(bar_color)
+    hud.pencolor("#cbd2d9")
+    hud.pensize(1)
+    hud.begin_fill()
     for _ in range(2):
-        hud_drawer.forward(w)
-        hud_drawer.left(90)
-        hud_drawer.forward(h)
-        hud_drawer.left(90)
-    hud_drawer.end_fill()
+        hud.forward(w)
+        hud.left(90)
+        hud.forward(h)
+        hud.left(90)
+    hud.end_fill()
 
 
 def draw_ui():
-    hud_drawer.clear()
-    hud_writer.clear()
+    hud.clear()
 
     draw_panel(-430, 260, 860, 40)
     draw_panel(-430, -300, 860, 36)
 
     pen_state = "DOWN" if drawing else "UP"
-    hud_writer.pencolor(text_color)
-    hud_writer.goto(-415, 273)
-    hud_writer.write(
+    hud.pencolor(text_color)
+    hud.goto(-415, 273)
+    hud.write(
         f"Color: {color_name} ({color_hex})   |   Size: {pen_size}px   |   Pen: {pen_state}",
         font=("Arial", 10, "bold"),
     )
 
-    # Color dots on the right side of the top bar
     for idx, (_, hex_val) in enumerate(palette.values()):
         dot_x = 260 + idx * 24
-        hud_drawer.goto(dot_x, 280)
-        hud_drawer.dot(14, hex_val)
+        hud.goto(dot_x, 280)
+        hud.dot(14, hex_val)
         if hex_val == color_hex:
-            hud_drawer.pencolor(text_color)
-            hud_drawer.pensize(2)
-            hud_drawer.dot(19)
-            hud_drawer.dot(14, hex_val)
+            hud.pencolor(text_color)
+            hud.pensize(2)
+            hud.dot(19)
+            hud.dot(14, hex_val)
 
-    hud_writer.pencolor(palette["4"][1])
-    hud_writer.goto(-415, 236)
-    hud_writer.write(status, font=("Arial", 10, "italic"))
+    hud.pencolor(palette["4"][1])
+    hud.goto(-415, 236)
+    hud.write(status, font=("Arial", 10, "italic"))
 
-    hud_writer.pencolor(hint_color)
-    hud_writer.goto(-415, -287)
-    hud_writer.write(
+    hud.pencolor(hint_color)
+    hud.goto(-415, -287)
+    hud.write(
         "Arrows: Move   Space: Pen Up/Down   1-5: Color   +/-: Size   C: Clear   S: Save",
         font=("Arial", 9, "normal"),
     )
@@ -158,26 +146,18 @@ def step_turtle(angle, label):
         set_status(f"Moved {label} (pen up)")
 
 
-def go_up():
-    step_turtle(90, "UP")
-
-
-def go_down():
-    step_turtle(270, "DOWN")
-
-
-def go_left():
-    step_turtle(180, "LEFT")
-
-
-def go_right():
-    step_turtle(0, "RIGHT")
+directions = {
+    "Up": (90, "UP"),
+    "Down": (270, "DOWN"),
+    "Left": (180, "LEFT"),
+    "Right": (0, "RIGHT"),
+}
 
 
 def press_direction(name):
-    # Step once on initial press, then let the timer handle held repeats
     if name not in held_keys:
-        key_actions[name]()
+        angle, label = directions[name]
+        step_turtle(angle, label)
         held_keys[name] = time.time() + hold_delay
 
 
@@ -189,7 +169,8 @@ def movement_tick():
     now = time.time()
     for name, next_time in list(held_keys.items()):
         if now >= next_time:
-            key_actions[name]()
+            angle, label = directions[name]
+            step_turtle(angle, label)
             held_keys[name] = now + hold_interval
     screen.ontimer(movement_tick, 10)
 
@@ -197,14 +178,10 @@ def movement_tick():
 def toggle_pen():
     global drawing
     drawing = not drawing
-    if drawing:
-        pen.pendown()
-        add_log("Pen down")
-        set_status("Pen is down.")
-    else:
-        pen.penup()
-        add_log("Pen up")
-        set_status("Pen is up.")
+    pen.pendown() if drawing else pen.penup()
+    state = "down" if drawing else "up"
+    add_log(f"Pen {state}")
+    set_status(f"Pen is {state}.")
 
 
 def pick_color(key):
@@ -222,14 +199,6 @@ def adjust_size(change):
     pen.pensize(pen_size)
     add_log(f"Changed pen size to {pen_size}px")
     set_status(f"Pen size: {pen_size}px")
-
-
-def bigger_pen():
-    adjust_size(2)
-
-
-def smaller_pen():
-    adjust_size(-2)
 
 
 def clear_canvas():
@@ -251,26 +220,17 @@ def export_log():
 
 def bind_keys():
     screen.listen()
-    key_actions.update(
-        {
-            "Up": go_up,
-            "Down": go_down,
-            "Left": go_left,
-            "Right": go_right,
-        }
-    )
-    for name in key_actions:
+    for name in directions:
         screen.onkeypress(lambda n=name: press_direction(n), name)
         screen.onkeyrelease(lambda n=name: release_direction(n), name)
 
     screen.onkey(toggle_pen, "space")
-
     for k in palette:
         screen.onkey(lambda key=k: pick_color(key), k)
 
-    screen.onkey(bigger_pen, "plus")
-    screen.onkey(bigger_pen, "equal")
-    screen.onkey(smaller_pen, "minus")
+    screen.onkey(lambda: adjust_size(2), "plus")
+    screen.onkey(lambda: adjust_size(2), "equal")
+    screen.onkey(lambda: adjust_size(-2), "minus")
     screen.onkey(clear_canvas, "c")
     screen.onkey(clear_canvas, "C")
     screen.onkey(export_log, "s")
