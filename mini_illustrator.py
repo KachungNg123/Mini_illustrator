@@ -1,4 +1,3 @@
-import time
 import turtle
 from datetime import datetime
 
@@ -11,8 +10,6 @@ log_filename = "drawing_log.txt"
 step = 20
 min_size = 1
 max_size = 25
-hold_delay = 0.25
-hold_interval = 0.06
 
 palette = {
     "1": ("Teal", "#0d9488"),
@@ -43,7 +40,6 @@ hud.speed(0)
 color_name, color_hex = palette["1"]
 pen_size = 3
 drawing = True
-held_keys = {}
 status = "Arrows: move/draw | Space: pen up/down | 1-5: color | +/-: size | C: clear | S: save log"
 logs = []
 
@@ -154,27 +150,6 @@ directions = {
 }
 
 
-def press_direction(name):
-    if name not in held_keys:
-        angle, label = directions[name]
-        step_turtle(angle, label)
-        held_keys[name] = time.time() + hold_delay
-
-
-def release_direction(name):
-    held_keys.pop(name, None)
-
-
-def movement_tick():
-    now = time.time()
-    for name, next_time in list(held_keys.items()):
-        if now >= next_time:
-            angle, label = directions[name]
-            step_turtle(angle, label)
-            held_keys[name] = now + hold_interval
-    screen.ontimer(movement_tick, 10)
-
-
 def toggle_pen():
     global drawing
     drawing = not drawing
@@ -220,9 +195,8 @@ def export_log():
 
 def bind_keys():
     screen.listen()
-    for name in directions:
-        screen.onkeypress(lambda n=name: press_direction(n), name)
-        screen.onkeyrelease(lambda n=name: release_direction(n), name)
+    for name, (angle, label) in directions.items():
+        screen.onkey(lambda a=angle, lbl=label: step_turtle(a, lbl), name)
 
     screen.onkey(toggle_pen, "space")
     for k in palette:
@@ -240,5 +214,4 @@ def bind_keys():
 add_log("Started program")
 bind_keys()
 redraw()
-movement_tick()
 screen.mainloop()
